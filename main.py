@@ -13,7 +13,6 @@ sortowaniem, filtrowaniem i generowaniem wykresów.
 # =========================================
 
 
-
 # =========================================
 # 2. Zdefiniowanie klas błędów
 # =========================================
@@ -77,6 +76,25 @@ class DataParsingError(StockAnalyzerError):
     pass
 
 
+class DataStorageError(StockAnalyzerError):
+    """
+    Wyjątek zgłaszany przy problemach z zapisem lub odczytem danych z dysku.
+
+    Wykorzystywany do obsługi błędów związanych z listą obserwowanych
+    spółek (Watchlist) oraz plikami konfiguracyjnymi (np. uszkodzony
+    plik .json lub brak uprawnień do zapisu na dysku).
+
+    Attributes:
+        file_path (str): Ścieżka do pliku, który wywołał błąd.
+        message (str): Dokładny opis błędu zapisu/odczytu.
+    """
+
+    def __init__(self, file_path, message="Błąd zapisu lub odczytu danych lokalnych."):
+        self.file_path = file_path
+        self.message = f"{message} (Plik: {self.file_path})"
+        super().__init__(self.message)
+
+
 # =========================================
 # 3. Modele danych (stworzenie klasy StockModel)
 # =========================================
@@ -94,6 +112,70 @@ class DataParsingError(StockAnalyzerError):
 # =========================================
 
 
+
+
+class StockAnalyzerGUI(ctk.CTk):
+    """
+    Główna klasa zarządzająca interfejsem użytkownika (GUI).
+    Dziedziczy po ctk.CTk, tworząc nowoczesne główne okno programu.
+    """
+
+    def __init__(self):
+        super().__init__()
+
+        # 1. Podstawowa konfiguracja okna
+        self.title("Analizator Danych Giełdowych")
+        self.geometry("900x600")
+
+        # Ustawienie motywu (możecie zmienić np. na "dark-blue" lub "green")
+        ctk.set_appearance_mode("dark")
+        ctk.set_default_color_theme("blue")
+
+        # 2. Wywołanie funkcji budującej interfejs
+        self._utworz_elementy_interfejsu()
+
+    def _utworz_elementy_interfejsu(self):
+        """Tworzy i rozmieszcza wszystkie elementy w oknie głównym."""
+
+        # Tytuł na samej górze
+        self.label_tytul = ctk.CTkLabel(
+            self,
+            text="Wyszukiwarka Spółek",
+            font=("Arial", 28, "bold")
+        )
+        self.label_tytul.pack(pady=(30, 20))
+
+        # Pole do wpisywania nazwy spółki
+        self.entry_szukaj = ctk.CTkEntry(
+            self,
+            placeholder_text="Wpisz symbol (np. AAPL)...",
+            width=300
+        )
+        self.entry_szukaj.pack(pady=10)
+
+        # Przycisk wyszukiwania
+        self.przycisk_szukaj = ctk.CTkButton(
+            self,
+            text="Szukaj danych",
+            command=self._akcja_wyszukaj  # Tu podpinamy logikę!
+        )
+        self.przycisk_szukaj.pack(pady=10)
+
+        # Miejsce (ramka) na tabelę wyników i wykres, które dodamy później
+        self.ramka_wynikow = ctk.CTkFrame(self, width=800, height=400)
+        self.ramka_wynikow.pack(pady=20, fill="both", expand=True, padx=20)
+
+    def _akcja_wyszukaj(self):
+        """Funkcja wywoływana po kliknięciu przycisku 'Szukaj danych'."""
+        wpisany_symbol = self.entry_szukaj.get()
+        print(f"Użytkownik szuka: {wpisany_symbol}")
+        # Tutaj w przyszłości wepniemy blok try...except i uderzenie do API!
+
+
+# --- Blok startowy programu ---
+if __name__ == "__main__":
+    app = StockAnalyzerGUI()
+    app.mainloop()
 
 # =========================================
 # 6. Blok startowy
