@@ -7,11 +7,20 @@ danych (modele), aż po wyświetlanie interfejsu graficznego z tabelami,
 sortowaniem, filtrowaniem i generowaniem wykresów.
 """
 
-
 # =========================================
 # 1. Import bibliotek
 # =========================================
-
+import yfinance as yf
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import customtkinter as ctk
+import requests
+from PIL import Image, ImageTk
+import json
+import threading
+import time
+import datetime
 
 
 # =========================================
