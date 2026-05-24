@@ -27,7 +27,7 @@ import datetime
 
 class StockAnalyzerError(Exception):
     """
-    Bazowa klasa wyjątku dla wszystkich błędów aplikacji StockAnalyzer.
+    Bazowa klasa wyjątku dla wszystkich błędów aplikacji Stock Market.
 
     Dziedziczy po wbudowanej klasie Exception. Tworzy wspólny rdzeń dla
     błędów specyficznych dla programu.
@@ -107,7 +107,19 @@ class DataStorageError(StockAnalyzerError):
 # 3. Modele danych (stworzenie klasy StockModel)
 # =========================================
 
+class StockModel:
+    """
+    Reprezentuje model pojedynczej spółki giełdowej.
 
+    Attributes:
+        ticker (str): Symbol giełdowy spółki (np. AAPL).
+        price (float): Aktualna cena zamknięcia akcji.
+        volume (int): Wolumen obrotu z ostatniego dnia.
+    """
+    def __init__(self, ticker, price, volume):
+        self.ticker = ticker
+        self.price = price
+        self.volume = volume
 
 # =========================================
 # 4. Logika, API i sortowanie
@@ -118,9 +130,6 @@ class DataStorageError(StockAnalyzerError):
 # =========================================
 # 5. Interfejs `GUI i wykresy
 # =========================================
-
-
-
 
 class StockAnalyzerGUI(ctk.CTk):
     """
@@ -135,49 +144,53 @@ class StockAnalyzerGUI(ctk.CTk):
         self.title("Analizator Danych Giełdowych")
         self.geometry("900x600")
 
-        # Ustawienie motywu (możecie zmienić np. na "dark-blue" lub "green")
-        ctk.set_appearance_mode("dark")
+        # Ustawienie motywu
+        ctk.set_appearance_mode("light")
         ctk.set_default_color_theme("blue")
+        self.configure(fg_color="#F2EFEB")
 
         # 2. Wywołanie funkcji budującej interfejs
-        self._utworz_elementy_interfejsu()
+        self._create_ui_elements()
 
-    def _utworz_elementy_interfejsu(self):
+    def _create_ui_elements(self):
         """Tworzy i rozmieszcza wszystkie elementy w oknie głównym."""
 
         # Tytuł na samej górze
-        self.label_tytul = ctk.CTkLabel(
+        self.title_label = ctk.CTkLabel(
             self,
             text="Wyszukiwarka Spółek",
             font=("Arial", 28, "bold")
         )
-        self.label_tytul.pack(pady=(30, 20))
+        self.title_label.pack(pady=(30, 20))
 
         # Pole do wpisywania nazwy spółki
-        self.entry_szukaj = ctk.CTkEntry(
+        self.search_entry = ctk.CTkEntry(
             self,
             placeholder_text="Wpisz symbol (np. AAPL)...",
             width=300
         )
-        self.entry_szukaj.pack(pady=10)
+        self.search_entry.pack(pady=10)
 
         # Przycisk wyszukiwania
-        self.przycisk_szukaj = ctk.CTkButton(
+        self.search_button = ctk.CTkButton(
             self,
             text="Szukaj danych",
-            command=self._akcja_wyszukaj  # Tu podpinamy logikę!
+            command=self._handle_search,
+            fg_color = "pink",
+            text_color = "black",
+            hover_color = "lightpink"
         )
-        self.przycisk_szukaj.pack(pady=10)
+        self.search_button.pack(pady=10)
 
-        # Miejsce (ramka) na tabelę wyników i wykres, które dodamy później
-        self.ramka_wynikow = ctk.CTkFrame(self, width=800, height=400)
-        self.ramka_wynikow.pack(pady=20, fill="both", expand=True, padx=20)
+        # Miejsce (ramka) na tabelę wyników i wykres
+        self.results_frame = ctk.CTkFrame(self, width=800, height=400, fg_color = "#C8C4C4")
+        self.results_frame.pack(pady=20, fill="both", expand=True, padx=20)
 
-    def _akcja_wyszukaj(self):
+    def _handle_search(self):
         """Funkcja wywoływana po kliknięciu przycisku 'Szukaj danych'."""
-        wpisany_symbol = self.entry_szukaj.get()
-        print(f"Użytkownik szuka: {wpisany_symbol}")
-        # Tutaj w przyszłości wepniemy blok try...except i uderzenie do API!
+        entered_symbol = self.search_entry.get()
+        print(f"Użytkownik szuka: {entered_symbol}")
+        # Tutaj w przyszłości dać blok try...except i API
 
 
 # --- Blok startowy programu ---
@@ -188,3 +201,5 @@ if __name__ == "__main__":
 # =========================================
 # 6. Blok startowy
 # =========================================
+
+
