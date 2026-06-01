@@ -20,6 +20,7 @@ import json
 import threading
 import time
 import datetime
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 # =========================================
 # 2. Zdefiniowanie klas błędów
@@ -231,7 +232,7 @@ class StockAnalyzerGUI(ctk.CTk):
         self.search_button.pack(pady=10)
 
         # Miejsce (ramka) na tabelę wyników i wykres
-        self.results_frame = ctk.CTkFrame(self, width=800, height=400, fg_color = "#C8C4C4")
+        self.results_frame = ctk.CTkFrame(self, width=800, height=400, fg_color = "#E8E6E0")
         self.results_frame.pack(pady=20, fill="both", expand=True, padx=20)
 
     def _handle_search(self):
@@ -246,11 +247,12 @@ class StockAnalyzerGUI(ctk.CTk):
             title_label = ctk.CTkLabel(
                 self.results_frame,
                 text=f"{stock_data.company_name} ({stock_data.ticker})",
-                font=("Arial", 24, "bold")
+                font=("Arial", 24, "bold"),
+                text_color = "#3B2613"
             )
             title_label.pack(pady=(20, 5))
 
-            change_color = "green" if stock_data.percentage_change >= 0 else "red"
+            change_color = "green" if stock_data.percentage_change >= 0 else "#961E1E"
             sign = "+" if stock_data.percentage_change > 0 else ""
 
             info_text = f"Volume: {stock_data.volume:,}  |  Market Cap: ${stock_data.market_cap:,}  |  P/E: {stock_data.pe_ratio:.2f}"
@@ -268,6 +270,22 @@ class StockAnalyzerGUI(ctk.CTk):
                 font=("Arial", 14)
             )
             info_label.pack(pady=10)
+
+            # Tworzenie wykresu
+            fig, ax = plt.subplots(figsize=(8,4), dpi=100)
+            fig.patch.set_facecolor("#E8E6E0")
+            ax.set_facecolor("#E8E6E0")
+            ax_x = stock_data.history.index
+            ay_y = stock_data.history['Close']
+            ax.plot(ax_x, ay_y, color="lightpink", linewidth=2, label="Cena zamknięcia")
+            ax.legend(loc="upper left")
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+            fig.autofmt_xdate() # Przechylona data
+            canvas = FigureCanvasTkAgg(fig, master=self.results_frame)
+            canvas.draw()
+            canvas.get_tk_widget().pack(pady=10, fill="both", expand=True)
+            plt.close(fig)
 
         except StockAnalyzerError as e:
             error_label = ctk.CTkLabel(
