@@ -113,17 +113,65 @@ class StockModel:
 
     Attributes:
         ticker (str): Symbol giełdowy spółki (np. AAPL).
+        company_name (str): Pełna nazwa firmy (np. Apple Inc.).
         price (float): Aktualna cena zamknięcia akcji.
+        percentage_change (float): Dzienna zmiana ceny w procentach.
         volume (int): Wolumen obrotu z ostatniego dnia.
+        market_cap (int): Kapitalizacja rynkowa (całkowita wartość firmy).
+        pe_ratio (float): Wskażnik Cena/Zysk (Price to Earnings)
+        history (pd.DataFrame): Tabela z historią cen z ostatnich dni.
     """
-    def __init__(self, ticker, price, volume):
+    def __init__(self, ticker, company_name, price, percentage_change, volume, market_cap, pe_ratio, history):
         self.ticker = ticker
+        self.company_name = company_name
         self.price = price
+        self.percentage_change = percentage_change
         self.volume = volume
+        self.market_cap = market_cap
+        self.pe_ratio = pe_ratio
+        self.history = history
+
 
 # =========================================
 # 4. Logika, API i sortowanie
 # =========================================
+
+def fetch_stock_data(symbol):
+    """
+    Pobiera dane o spółce z Yahoo Finance i zwraca obiekt StockModel.
+    """
+    if not symbol or not symbol.strip():
+        raise InvalidTickerError("Brak", "Musisz wpisać symbol spółki, pole nie może być puste.")
+
+    symbol = symbol.strip().upper()
+    # Od teraz obiekt 'stock' pozwala nam pytać o wszystko, co dotyczy tej konkretnej firmy.
+    stock = yf.Ticker(symbol)
+    history = stock.history(period="1mo")
+
+    if history.empty:
+        raise InvalidTickerError(symbol, "Nie znaleziono takiej spółki na giełdzie.")
+
+    info = stock.info
+    company_name = info.get("shortName", symbol)
+    market_cap = info.get("marketCap", 0)
+    pe_ratio = info.get("trailingPE", 0.0)
+    volume = info.get("volume", history['Volume'].iloc[-1]) #Pobieranie informacji na dwa sposoby
+
+    # Wyciągnięcie dzisiejszej ceny i obliczenie zmiany procentowej w stosunku do wczoraj
+    current_price = history['Close'].iloc[-1]
+    previous_price = history['Close'].iloc[-2] if len(history) > 1 else current_price #Pomaga uniknąć sytucji w której spółka np. istnieje jeden dzień
+    percentage_change = ((current_price - previous_price) / previous_price) * 100
+
+    return StockModel(
+        ticker=symbol,
+        company_name=company_name,
+        price=round(current_price, 2),
+        percentage_change=round(percentage_change, 2),
+        volume=volume,
+        market_cap=market_cap,
+        pe_ratio=pe_ratio,
+        history=history
+    )
 
 
 
@@ -189,17 +237,63 @@ class StockAnalyzerGUI(ctk.CTk):
     def _handle_search(self):
         """Funkcja wywoływana po kliknięciu przycisku 'Szukaj danych'."""
         entered_symbol = self.search_entry.get()
-        print(f"Użytkownik szuka: {entered_symbol}")
-        # Tutaj w przyszłości dać blok try...except i API
+
+        for widget in self.results_frame.winfo_children():
+            widget.destroy()
+
+        try:
+            stock_data = fetch_stock_data(entered_symbol)
+            title_label = ctk.CTkLabel(
+                self.results_frame,
+                text=f"{stock_data.company_name} ({stock_data.ticker})",
+                font=("Arial", 24, "bold")
+            )
+            title_label.pack(pady=(20, 5))
+
+            change_color = "green" if stock_data.percentage_change >= 0 else "red"
+            sign = "+" if stock_data.percentage_change > 0 else ""
+
+            info_text = f"Volume: {stock_data.volume:,}  |  Market Cap: ${stock_data.market_cap:,}  |  P/E: {stock_data.pe_ratio:.2f}"
+            price_label = ctk.CTkLabel(
+                self.results_frame,
+                text=f"{stock_data.price} ({sign}{stock_data.percentage_change}%)",
+                font=("Arial", 20),
+                text_color=change_color
+            )
+            price_label.pack(pady=5)
+
+            info_label = ctk.CTkLabel(
+                self.results_frame,
+                text=info_text,
+                font=("Arial", 14)
+            )
+            info_label.pack(pady=10)
+
+        except StockAnalyzerError as e:
+            error_label = ctk.CTkLabel(
+                self.results_frame,
+                text=f"ERROR: {e.message}",
+                text_color="red",
+                font=("Arial", 16, "bold")
+            )
+            error_label.pack(pady=40)
+
+        except Exception as e:
+            error_label = ctk.CTkLabel(
+                self.results_frame,
+                text=f"Unknown error: {e}",
+                text_color="red",
+                font=("Arial", 14)
+            )
+            error_label.pack(pady=40)
 
 
-# --- Blok startowy programu ---
-if __name__ == "__main__":
-    app = StockAnalyzerGUI()
-    app.mainloop()
+
 
 # =========================================
 # 6. Blok startowy
 # =========================================
 
-
+if __name__ == "__main__":
+    app = StockAnalyzerGUI()
+    app.mainloop()
