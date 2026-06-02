@@ -154,7 +154,7 @@ def fetch_stock_data(symbol):
     if history.empty:
         raise InvalidTickerError(symbol, "Nie znaleziono takiej spółki na giełdzie.")
     
-    #20-dniowa średnia krocząca
+    # Średnia krocząca
     history["MA20"] = history["Close"].rolling(window=20).mean() 
     history["MA50"] = history["Close"].rolling(window=50).mean() 
 
@@ -220,6 +220,34 @@ def fetch_stock_data(symbol):
         history=history,
         isin=isin_code
     )
+#watchlista
+WATCHLIST_FILE = "watchlist.json"
+
+def load_watchlist():
+    try:
+        with open(WATCHLIST_FILE, "r") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+    except Exception as e:
+        raise DataStorageError(WATCHLIST_FILE, f"Nie można odczytać watchlisty: {e}")
+
+def save_watchlist(watchlist):
+    try:
+        with open(WATCHLIST_FILE, "w") as f:
+            json.dump(watchlist, f, indent=4)
+    except Exception as e:
+        raise DataStorageError(WATCHLIST_FILE, f"Nie można zapisać watchlisty: {e}")
+
+def add_to_watchlist(ticker):
+    watchlist = load_watchlist()
+    ticker = ticker.upper()
+
+    if ticker not in watchlist:
+        watchlist.append(ticker)
+        save_watchlist(watchlist)
+        return True
+    return False
 
 
 
@@ -285,6 +313,34 @@ class StockAnalyzerGUI(ctk.CTk):
     def _handle_search(self):
         """Funkcja wywoływana po kliknięciu przycisku 'Szukaj danych'."""
         entered_symbol = self.search_entry.get()
+        
+        def _add_to_watchlist(self, ticker):
+            try:
+                added = add_to_watchlist(ticker)
+                msg = "Dodano do watchlisty!" if added else "Ta spółka już jest na watchliście."
+
+                popup = ctk.CTkToplevel(self)
+                popup.title("Watchlista")
+                popup.geometry("300x120")
+
+                label = ctk.CTkLabel(popup, text=msg, font=("Arial", 16))
+                label.pack(pady=20)
+
+                ok_button = ctk.CTkButton(popup, text="OK", command=popup.destroy)
+                ok_button.pack(pady=10)
+
+            except DataStorageError as e:
+                popup = ctk.CTkToplevel(self)
+                popup.title("Błąd")
+                popup.geometry("300x120")
+
+            label = ctk.CTkLabel(popup, text=e.message, text_color="red", font=("Arial", 14))
+            label.pack(pady=20)
+
+            ok_button = ctk.CTkButton(popup, text="OK", command=popup.destroy)
+            ok_button.pack(pady=10)
+
+
 
         for widget in self.results_frame.winfo_children():
             widget.destroy()
@@ -317,6 +373,10 @@ class StockAnalyzerGUI(ctk.CTk):
                 font=("Arial", 14)
             )
             info_label.pack(pady=10)
+            
+            #watchlista
+            add_button = ctk.CTkButton(self.results_frame, text="Dodaj do watchlisty", fg_color="lightblue", text_color="black", hover_color="#8EC6FF", command=lambda: self._add_to_watchlist(stock_data.ticker))
+            add_button.pack(pady=5)
 
             # Tworzenie wykresu
             fig, ax = plt.subplots(figsize=(8,4), dpi=100)
@@ -341,6 +401,14 @@ class StockAnalyzerGUI(ctk.CTk):
             canvas = FigureCanvasTkAgg(fig, master=self.results_frame)
             canvas.draw()
             canvas.get_tk_widget().pack(pady=10, fill="both", expand=True)
+
+            watchlist = load_watchlist()
+            watchlist_label = ctk.CTkLabel(
+            self.results_frame,
+            text="Watchlista: " + ", ".join(watchlist) if watchlist else "Watchlista jest pusta",
+            font=("Arial", 14))
+            watchlist_label.pack(pady=10)
+
             plt.close(fig)
 
         except StockAnalyzerError as e:
