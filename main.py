@@ -152,8 +152,39 @@ def fetch_stock_data(symbol):
     if history.empty:
         raise InvalidTickerError(symbol, "Nie znaleziono takiej spółki na giełdzie.")
     
-    #20-dniowa średnia krocząca
+    # średnia krocząca
     history["MA20"] = history["Close"].rolling(window=20).mean() 
+    history["MA50"] = history["Close"].rolling(window=50).mean() 
+
+    # Wykrywanie przecięć MA20 i MA50
+    ma20 = history["MA20"]
+    ma50 = history["MA50"]
+    dates = history.index
+    # Różnica i znak różnicy
+    diff = ma20 - ma50
+    sign = diff.apply(lambda x: 1 if x > 0 else -1)
+
+    golden_x = []
+    golden_y = []
+    death_x = []
+    death_y = []
+
+    for i in range(1, len(sign)):
+    # Golden Cross: 
+        if sign.iloc[i] == 1 and sign.iloc[i-1] == -1:
+            golden_x.append(dates[i])
+            golden_y.append((ma20.iloc[i] + ma50.iloc[i]) / 2)
+    # Death Cross: 
+        if sign.iloc[i] == -1 and sign.iloc[i-1] == 1:
+            death_x.append(dates[i])
+            death_y.append((ma20.iloc[i] + ma50.iloc[i]) / 2)
+
+    # Dodajemy sygnały do historii, żeby GUI mogło je narysować
+    history["GoldenCross"] = False
+    history["DeathCross"] = False
+    history.loc[golden_x, "GoldenCross"] = True
+    history.loc[death_x, "DeathCross"] = True
+
 
     info = stock.info
     company_name = info.get("shortName", symbol)
@@ -282,8 +313,13 @@ class StockAnalyzerGUI(ctk.CTk):
             ay_y = stock_data.history['Close']
             ax.plot(ax_x, ay_y, color="lightpink", linewidth=2, label="Cena zamknięcia")
 
-            # Średnia krocząca 20‑dniowa
+            # Średnia krocząca 
             ax.plot(stock_data.history.index, stock_data.history["MA20"], color="brown", linewidth=2, label="MA20")
+            ax.plot(stock_data.history.index, stock_data.history["MA50"], color="red", linewidth=2, label="MA50")
+            golden = stock_data.history[stock_data.history["GoldenCross"]]
+            death = stock_data.history[stock_data.history["DeathCross"]]
+            ax.scatter(golden.index, golden["MA20"], color="green", s=50, label="Golden Cross")
+            ax.scatter(death.index, death["MA20"], color="red", s=50, label="Death Cross")
 
             ax.legend(loc="upper left")
             ax.spines["top"].set_visible(False)
