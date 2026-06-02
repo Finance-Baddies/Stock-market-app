@@ -116,21 +116,23 @@ class StockModel:
         ticker (str): Symbol giełdowy spółki (np. AAPL).
         company_name (str): Pełna nazwa firmy (np. Apple Inc.).
         price (float): Aktualna cena zamknięcia akcji.
-        percentage_change (float): Dzienna zmiana ceny w procentach.
+        log_return (float): Dzienny zwrot logarytmiczny z ceny akcji.
         volume (int): Wolumen obrotu z ostatniego dnia.
         market_cap (int): Kapitalizacja rynkowa (całkowita wartość firmy).
         pe_ratio (float): Wskażnik Cena/Zysk (Price to Earnings)
         history (pd.DataFrame): Tabela z historią cen z ostatnich dni.
+        isin (str): Międzynarodowy kod identyfikacyjny spółki (ISIN).
     """
-    def __init__(self, ticker, company_name, price, percentage_change, volume, market_cap, pe_ratio, history):
+    def __init__(self, ticker, company_name, price, log_return, volume, market_cap, pe_ratio, history, isin):
         self.ticker = ticker
         self.company_name = company_name
         self.price = price
-        self.percentage_change = percentage_change
+        self.log_return = log_return
         self.volume = volume
         self.market_cap = market_cap
         self.pe_ratio = pe_ratio
         self.history = history
+        self.isin = isin
 
 
 # =========================================
@@ -147,7 +149,7 @@ def fetch_stock_data(symbol):
     symbol = symbol.strip().upper()
     # Od teraz obiekt 'stock' pozwala nam pytać o wszystko, co dotyczy tej konkretnej firmy.
     stock = yf.Ticker(symbol)
-    history = stock.history(period="1mo")
+    history = stock.history(period="1y")
 
     if history.empty:
         raise InvalidTickerError(symbol, "Nie znaleziono takiej spółki na giełdzie.")
@@ -157,21 +159,32 @@ def fetch_stock_data(symbol):
     market_cap = info.get("marketCap", 0)
     pe_ratio = info.get("trailingPE", 0.0)
     volume = info.get("volume", history['Volume'].iloc[-1]) #Pobieranie informacji na dwa sposoby
+    isin_code = stock.isin if stock.isin != '-' else info.get("isin", "Brak danych ISIN")
 
     # Wyciągnięcie dzisiejszej ceny i obliczenie zmiany procentowej w stosunku do wczoraj
     current_price = history['Close'].iloc[-1]
     previous_price = history['Close'].iloc[-2] if len(history) > 1 else current_price #Pomaga uniknąć sytucji w której spółka np. istnieje jeden dzień
-    percentage_change = ((current_price - previous_price) / previous_price) * 100
+
+
+    #Średnia logarytmiczna
+    if current_price > 0 and previous_price > 0:
+        log_return = np.log(current_price / previous_price) * 100
+    else:
+        log_return = 0.0
+
+    #Średnia zwykła
+    #percentage_change = ((current_price - previous_price) / previous_price) * 100
 
     return StockModel(
         ticker=symbol,
         company_name=company_name,
         price=round(current_price, 2),
-        percentage_change=round(percentage_change, 2),
+        log_return=round(log_return, 4),
         volume=volume,
         market_cap=market_cap,
         pe_ratio=pe_ratio,
-        history=history
+        history=history,
+        isin=isin_code
     )
 
 
@@ -252,13 +265,13 @@ class StockAnalyzerGUI(ctk.CTk):
             )
             title_label.pack(pady=(20, 5))
 
-            change_color = "green" if stock_data.percentage_change >= 0 else "#961E1E"
-            sign = "+" if stock_data.percentage_change > 0 else ""
+            change_color = "green" if stock_data.log_return >= 0 else "#961E1E"
+            sign = "+" if stock_data.log_return > 0 else ""
 
-            info_text = f"Volume: {stock_data.volume:,}  |  Market Cap: ${stock_data.market_cap:,}  |  P/E: {stock_data.pe_ratio:.2f}"
+            info_text = f"Volume: {stock_data.volume:,}  |  Market Cap: ${stock_data.market_cap:,}  |  P/E: {stock_data.pe_ratio:.2f}  |  ISIN: {stock_data.isin}"
             price_label = ctk.CTkLabel(
                 self.results_frame,
-                text=f"{stock_data.price} ({sign}{stock_data.percentage_change}%)",
+                text=f"${stock_data.price} ({sign}{stock_data.log_return}%)",
                 font=("Arial", 20),
                 text_color=change_color
             )
