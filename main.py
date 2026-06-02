@@ -147,10 +147,13 @@ def fetch_stock_data(symbol):
     symbol = symbol.strip().upper()
     # Od teraz obiekt 'stock' pozwala nam pytać o wszystko, co dotyczy tej konkretnej firmy.
     stock = yf.Ticker(symbol)
-    history = stock.history(period="1mo")
+    history = stock.history(period="12mo")
 
     if history.empty:
         raise InvalidTickerError(symbol, "Nie znaleziono takiej spółki na giełdzie.")
+    
+    #20-dniowa średnia krocząca
+    history["MA20"] = history["Close"].rolling(window=20).mean() 
 
     info = stock.info
     company_name = info.get("shortName", symbol)
@@ -278,6 +281,10 @@ class StockAnalyzerGUI(ctk.CTk):
             ax_x = stock_data.history.index
             ay_y = stock_data.history['Close']
             ax.plot(ax_x, ay_y, color="lightpink", linewidth=2, label="Cena zamknięcia")
+
+            # Średnia krocząca 20‑dniowa
+            ax.plot(stock_data.history.index, stock_data.history["MA20"], color="brown", linewidth=2, label="MA20")
+
             ax.legend(loc="upper left")
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
