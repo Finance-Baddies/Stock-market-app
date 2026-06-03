@@ -249,6 +249,17 @@ def add_to_watchlist(ticker):
         return True
     return False
 
+def remove_from_watchlist(ticker):
+    watchlist = load_watchlist()
+    ticker = ticker.upper()
+
+    if ticker in watchlist:
+        watchlist.remove(ticker)
+        save_watchlist(watchlist)
+        return True
+    return False
+
+
 
 
 # =========================================
@@ -306,41 +317,38 @@ class StockAnalyzerGUI(ctk.CTk):
         )
         self.search_button.pack(pady=10)
 
-        # Miejsce (ramka) na tabelę wyników i wykres
-        self.results_frame = ctk.CTkFrame(self, width=800, height=400, fg_color = "#E8E6E0")
-        self.results_frame.pack(pady=20, fill="both", expand=True, padx=20)
+
+        # KONTENER NA SIDEBAR + WYNIKI
+        self.main_frame = ctk.CTkFrame(self, fg_color="#F2EFEB")
+        self.main_frame.pack(fill="both", expand=True)
+
+        # Ustawienia siatki – dwie kolumny obok siebie, równa wysokość
+        self.main_frame.grid_columnconfigure(0, weight=0)   # sidebar
+        self.main_frame.grid_columnconfigure(1, weight=1)   # results_frame
+        self.main_frame.grid_rowconfigure(0, weight=1)
+
+        # PANEL BOCZNY (WATCHLISTA)
+        self.sidebar = ctk.CTkFrame(self.main_frame, width=200, fg_color="#D9D5CC")
+        self.sidebar.grid(row=0, column=0, sticky="ns")   # pełna wysokość
+
+        self.watchlist_label = ctk.CTkLabel(
+            self.sidebar,
+            text="Watchlista jest pusta",
+            font=("Arial", 14),
+            anchor="w",
+            justify="left"
+        )
+        self.watchlist_label.pack(pady=20, padx=10)
+
+        # GŁÓWNY OBSZAR WYNIKÓW
+        self.results_frame = ctk.CTkFrame(self.main_frame, fg_color="#E8E6E0")
+        self.results_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+
+        self._refresh_watchlist()
 
     def _handle_search(self):
         """Funkcja wywoływana po kliknięciu przycisku 'Szukaj danych'."""
         entered_symbol = self.search_entry.get()
-        
-        def _add_to_watchlist(self, ticker):
-            try:
-                added = add_to_watchlist(ticker)
-                msg = "Dodano do watchlisty!" if added else "Ta spółka już jest na watchliście."
-
-                popup = ctk.CTkToplevel(self)
-                popup.title("Watchlista")
-                popup.geometry("300x120")
-
-                label = ctk.CTkLabel(popup, text=msg, font=("Arial", 16))
-                label.pack(pady=20)
-
-                ok_button = ctk.CTkButton(popup, text="OK", command=popup.destroy)
-                ok_button.pack(pady=10)
-
-            except DataStorageError as e:
-                popup = ctk.CTkToplevel(self)
-                popup.title("Błąd")
-                popup.geometry("300x120")
-
-            label = ctk.CTkLabel(popup, text=e.message, text_color="red", font=("Arial", 14))
-            label.pack(pady=20)
-
-            ok_button = ctk.CTkButton(popup, text="OK", command=popup.destroy)
-            ok_button.pack(pady=10)
-
-
 
         for widget in self.results_frame.winfo_children():
             widget.destroy()
@@ -373,10 +381,31 @@ class StockAnalyzerGUI(ctk.CTk):
                 font=("Arial", 14)
             )
             info_label.pack(pady=10)
+
             
-            #watchlista
-            add_button = ctk.CTkButton(self.results_frame, text="Dodaj do watchlisty", fg_color="lightblue", text_color="black", hover_color="#8EC6FF", command=lambda: self._add_to_watchlist(stock_data.ticker))
-            add_button.pack(pady=5)
+            # RAMKA NA PRZYCISKI (pozioma)
+            button_frame = ctk.CTkFrame(self.results_frame, fg_color="transparent")
+            button_frame.pack(pady=5)
+            # DODAJ
+            add_button = ctk.CTkButton(
+                button_frame,
+                text="Dodaj do watchlisty",
+                fg_color="lightblue",
+                text_color="black",
+                hover_color="#8EC6FF",
+                command=lambda: self._add_to_watchlist(stock_data.ticker)
+            )
+            add_button.pack(side="left", padx=5)
+            # USUŃ
+            remove_button = ctk.CTkButton(
+                button_frame,
+                text="Usuń",
+                fg_color="#FF9999",
+                text_color="black",
+                hover_color="#FF6666",
+                command=lambda: self._remove_from_watchlist(stock_data.ticker)
+            )
+            remove_button.pack(side="left", padx=5)
 
             # Tworzenie wykresu
             fig, ax = plt.subplots(figsize=(8,4), dpi=100)
@@ -391,8 +420,8 @@ class StockAnalyzerGUI(ctk.CTk):
             ax.plot(stock_data.history.index, stock_data.history["MA50"], color="red", linewidth=2, label="MA50")
             golden = stock_data.history[stock_data.history["GoldenCross"]]
             death = stock_data.history[stock_data.history["DeathCross"]]
-            ax.scatter(golden.index, golden["MA20"], color="green", s=50, label="Golden Cross")
-            ax.scatter(death.index, death["MA20"], color="red", s=50, label="Death Cross")
+            ax.scatter(golden.index, golden["MA20"], color="green", s=50, label="Golden Cross", zorder=10)
+            ax.scatter(death.index, death["MA20"], color="red", s=50, label="Death Cross", zorder=10)
 
             ax.legend(loc="upper left")
             ax.spines["top"].set_visible(False)
@@ -401,13 +430,6 @@ class StockAnalyzerGUI(ctk.CTk):
             canvas = FigureCanvasTkAgg(fig, master=self.results_frame)
             canvas.draw()
             canvas.get_tk_widget().pack(pady=10, fill="both", expand=True)
-
-            watchlist = load_watchlist()
-            watchlist_label = ctk.CTkLabel(
-            self.results_frame,
-            text="Watchlista: " + ", ".join(watchlist) if watchlist else "Watchlista jest pusta",
-            font=("Arial", 14))
-            watchlist_label.pack(pady=10)
 
             plt.close(fig)
 
@@ -429,6 +451,64 @@ class StockAnalyzerGUI(ctk.CTk):
             )
             error_label.pack(pady=40)
 
+    def _add_to_watchlist(self, ticker):
+        try:
+            add_to_watchlist(ticker)
+            self._refresh_watchlist()   
+        except DataStorageError as e:
+            print("Błąd zapisu watchlisty:", e.message)
+    
+    def _remove_from_watchlist(self, ticker):
+        try:
+            remove_from_watchlist(ticker)
+            self._refresh_watchlist()
+        except DataStorageError as e:
+            print("Błąd zapisu watchlisty:", e.message)
+
+    def _handle_search_from_watchlist(self, ticker):
+        self.search_entry.delete(0, "end")
+        self.search_entry.insert(0, ticker)
+        self._handle_search()
+
+    def _refresh_watchlist(self):
+    # usuń stare elementy z sidebara
+        for widget in self.sidebar.winfo_children():
+            widget.destroy()
+
+    # nagłówek
+        header = ctk.CTkLabel(
+            self.sidebar,
+            text="Watchlista:",
+            font=("Arial", 16, "bold"),
+            anchor="w",
+            justify="left"
+        )
+        header.pack(pady=(20, 10), padx=10)
+
+        watchlist = load_watchlist()
+
+        if not watchlist:
+            empty = ctk.CTkLabel(
+                self.sidebar,
+                text="(pusta)",
+                font=("Arial", 14),
+                anchor="w",
+                justify="left"
+            )
+            empty.pack(padx=10)
+            return
+
+        # każdy ticker jako przycisk
+        for ticker in watchlist:
+            btn = ctk.CTkButton(
+                self.sidebar,
+                text=ticker,
+                fg_color="#C7BEB4",
+                text_color="black",
+                hover_color="#B3A89E",
+                command=lambda t=ticker: self._handle_search_from_watchlist(t)
+            )
+            btn.pack(fill="x", padx=10, pady=3)
 
 
 
