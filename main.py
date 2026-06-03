@@ -10,18 +10,22 @@ sortowaniem, filtrowaniem i generowaniem wykresów.
 # =========================================
 # 1. Import bibliotek
 # =========================================
-import yfinance as yf
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import customtkinter as ctk
-import requests
 import json
+
+import customtkinter as ctk
+import matplotlib.pyplot as plt
+import mplcursors
+import numpy as np
+import pandas as pd
+import yfinance as yf
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+
+import requests
 import threading
 import time
 import datetime
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
-import mplcursors
+
+
 
 # =========================================
 # 2. Zdefiniowanie klas błędów
@@ -125,7 +129,10 @@ class StockModel:
         isin (str): Międzynarodowy kod identyfikacyjny spółki (ISIN).
         description (str): Opis działalności firmy (profil biznesowy).
     """
-    def __init__(self, ticker, company_name, price, log_return, volume, market_cap, pe_ratio, history, isin, description):
+    def __init__(
+            self, ticker, company_name, price, log_return, volume,
+            market_cap, pe_ratio, history, isin, description
+    ):
         self.ticker = ticker
         self.company_name = company_name
         self.price = price
@@ -141,6 +148,7 @@ class StockModel:
 # =========================================
 # 4. Logika, API i sortowanie
 # =========================================
+
 
 def fetch_stock_data(symbol):
     """
@@ -195,23 +203,22 @@ def fetch_stock_data(symbol):
     company_name = info.get("shortName", symbol)
     market_cap = info.get("marketCap", 0)
     pe_ratio = info.get("trailingPE", 0.0)
-    volume = info.get("volume", history['Volume'].iloc[-1]) #Pobieranie informacji na dwa sposoby
+    volume = info.get("volume", history['Volume'].iloc[-1]) # Pobieranie informacji na dwa sposoby
     isin_code = stock.isin if stock.isin != '-' else info.get("isin", "Brak danych ISIN")
     company_desc = info.get("longBusinessSummary", "Brak opisu dla tej spółki.")
 
     # Wyciągnięcie dzisiejszej ceny i obliczenie zmiany procentowej w stosunku do wczoraj
     current_price = history['Close'].iloc[-1]
-    previous_price = history['Close'].iloc[-2] if len(history) > 1 else current_price #Pomaga uniknąć sytucji w której spółka np. istnieje jeden dzień
+    previous_price = history['Close'].iloc[-2] if len(history) > 1 else current_price
+    # Pomaga uniknąć sytucji w której spółka np. istnieje jeden dzień
 
 
-    #Średnia logarytmiczna
+    # Średnia logarytmiczna
     if current_price > 0 and previous_price > 0:
         log_return = np.log(current_price / previous_price) * 100
     else:
         log_return = 0.0
 
-    #Średnia zwykła
-    #percentage_change = ((current_price - previous_price) / previous_price) * 100
 
     return StockModel(
         ticker=symbol,
@@ -225,10 +232,12 @@ def fetch_stock_data(symbol):
         isin=isin_code,
         description=company_desc
     )
-#watchlista
+# Watchlista
 WATCHLIST_FILE = "watchlist.json"
 
+
 def load_watchlist():
+    """Odczytuje listę obserwowanych spółek z lokalnego pliku JSON."""
     try:
         with open(WATCHLIST_FILE, "r") as f:
             return json.load(f)
@@ -238,6 +247,7 @@ def load_watchlist():
         raise DataStorageError(WATCHLIST_FILE, f"Nie można odczytać watchlisty: {e}")
 
 def save_watchlist(watchlist):
+    """Zapisuje zaktualizowaną listę obserwowanych spółek do pliku JSON."""
     try:
         with open(WATCHLIST_FILE, "w") as f:
             json.dump(watchlist, f, indent=4)
@@ -245,6 +255,7 @@ def save_watchlist(watchlist):
         raise DataStorageError(WATCHLIST_FILE, f"Nie można zapisać watchlisty: {e}")
 
 def add_to_watchlist(ticker):
+    """Dodaje nowy symbol do listy obserwowanych, jeśli jeszcze na niej nie ma."""
     watchlist = load_watchlist()
     ticker = ticker.upper()
 
@@ -255,6 +266,7 @@ def add_to_watchlist(ticker):
     return False
 
 def remove_from_watchlist(ticker):
+    """Usuwa podany symbol giełdowy z listy obserwowanych spółek."""
     watchlist = load_watchlist()
     ticker = ticker.upper()
 
@@ -278,9 +290,10 @@ class StockAnalyzerGUI(ctk.CTk):
     """
 
     def __init__(self):
+        """Inicjalizuje główne okno aplikacji i ustawia motyw."""
         super().__init__()
 
-        # 1. Podstawowa konfiguracja okna
+        # Podstawowa konfiguracja okna
         self.title("Analizator Danych Giełdowych")
         self.geometry("900x600")
 
@@ -289,7 +302,7 @@ class StockAnalyzerGUI(ctk.CTk):
         ctk.set_default_color_theme("blue")
         self.configure(fg_color="#F2EFEB")
 
-        # 2. Wywołanie funkcji budującej interfejs
+        # Wywołanie funkcji budującej interfejs
         self._create_ui_elements()
 
     def _create_ui_elements(self):
@@ -323,9 +336,9 @@ class StockAnalyzerGUI(ctk.CTk):
             self,
             text="Szukaj danych",
             command=self._handle_search,
-            fg_color = "pink",
-            text_color = "black",
-            hover_color = "lightpink"
+            fg_color="pink",
+            text_color="black",
+            hover_color="lightpink"
         )
         self.search_button.pack(pady=10)
 
@@ -335,13 +348,13 @@ class StockAnalyzerGUI(ctk.CTk):
         self.main_frame.pack(fill="both", expand=True)
 
         # Ustawienia siatki – dwie kolumny obok siebie, równa wysokość
-        self.main_frame.grid_columnconfigure(0, weight=0)   # sidebar
-        self.main_frame.grid_columnconfigure(1, weight=1)   # results_frame
+        self.main_frame.grid_columnconfigure(0, weight=0)  # Sidebar
+        self.main_frame.grid_columnconfigure(1, weight=1)  # Results_frame
         self.main_frame.grid_rowconfigure(0, weight=1)
 
         # PANEL BOCZNY (WATCHLISTA)
         self.sidebar = ctk.CTkFrame(self.main_frame, width=200, fg_color="#D9D5CC")
-        self.sidebar.grid(row=0, column=0, sticky="ns")   # pełna wysokość
+        self.sidebar.grid(row=0, column=0, sticky="ns")  # Pełna wysokość
 
         self.watchlist_label = ctk.CTkLabel(
             self.sidebar,
@@ -363,9 +376,14 @@ class StockAnalyzerGUI(ctk.CTk):
         popup = ctk.CTkToplevel(self)
         popup.title("⚠️ ALERT CENOWY")
         popup.geometry("350x180")
-        popup.attributes('-topmost', True) #Okienko wyskakuje na wierzchu
+        popup.attributes('-topmost', True)  # Okienko wyskakuje na wierzchu
 
-        msg = f"UWAGA!\n\nCena spółki {ticker}\nspadła poniżej {alert_price} USD!\n\nAktualna cena: {current_price} USD"
+        msg = (
+            f"UWAGA!\n\n"
+            f"Cena spółki {ticker}\n"
+            f"spadła poniżej {alert_price} USD!\n\n"
+            f"Aktualna cena: {current_price} USD"
+        )
 
         label = ctk.CTkLabel(popup, text=msg, font=("Arial", 16, "bold"), text_color="#961E1E")
         label.pack(pady=20)
@@ -403,14 +421,18 @@ class StockAnalyzerGUI(ctk.CTk):
                 self.results_frame,
                 text=f"{stock_data.company_name} ({stock_data.ticker})",
                 font=("Arial", 24, "bold"),
-                text_color = "#3B2613"
+                text_color="#3B2613"
             )
             title_label.pack(pady=(20, 5))
 
             change_color = "green" if stock_data.log_return >= 0 else "#961E1E"
             sign = "+" if stock_data.log_return > 0 else ""
 
-            info_text = f"Volume: {stock_data.volume:,}  |  Market Cap: ${stock_data.market_cap:,}  |  P/E: {stock_data.pe_ratio:.2f}  |  ISIN: {stock_data.isin}"
+            info_text = (f"Volume: {stock_data.volume:,}  |  "
+                         f"Market Cap: ${stock_data.market_cap:,}  |  "
+                         f"P/E: {stock_data.pe_ratio:.2f}  |  "
+                         f"ISIN: {stock_data.isin}"
+            )
             price_label = ctk.CTkLabel(
                 self.results_frame,
                 text=f"${stock_data.price} ({sign}{stock_data.log_return}%)",
@@ -426,7 +448,12 @@ class StockAnalyzerGUI(ctk.CTk):
             )
             info_label.pack(pady=10)
 
-            desc_textbox = ctk.CTkTextbox(self.results_frame, height=60, wrap="word", fg_color="transparent")
+            desc_textbox = ctk.CTkTextbox(
+                self.results_frame,
+                height=60,
+                wrap="word",
+                fg_color="transparent"
+            )
             desc_textbox.pack(pady=(0, 10), fill="x", padx=20)
             desc_textbox.insert("0.0", stock_data.description)
             desc_textbox.configure(state="disabled")
@@ -461,15 +488,47 @@ class StockAnalyzerGUI(ctk.CTk):
             ax.set_facecolor("#E8E6E0")
             ax_x = stock_data.history.index
             ay_y = stock_data.history['Close']
-            ax.plot(ax_x, ay_y, color="lightpink", linewidth=2, label="Cena zamknięcia")
+            ax.plot(
+                ax_x,
+                ay_y,
+                color="lightpink",
+                linewidth=2,
+                label="Cena zamknięcia"
+            )
 
             # Średnia krocząca 
-            ax.plot(stock_data.history.index, stock_data.history["MA20"], color="brown", linewidth=2, label="MA20")
-            ax.plot(stock_data.history.index, stock_data.history["MA50"], color="red", linewidth=2, label="MA50")
+            ax.plot(
+                stock_data.history.index,
+                stock_data.history["MA20"],
+                color="brown",
+                linewidth=2,
+                label="MA20"
+            )
+            ax.plot(
+                stock_data.history.index,
+                stock_data.history["MA50"],
+                color="red",
+                linewidth=2,
+                label="MA50"
+            )
             golden = stock_data.history[stock_data.history["GoldenCross"]]
             death = stock_data.history[stock_data.history["DeathCross"]]
-            ax.scatter(golden.index, golden["MA20"], color="green", s=50, label="Golden Cross", zorder=10)
-            ax.scatter(death.index, death["MA20"], color="red", s=50, label="Death Cross", zorder=10)
+            ax.scatter(
+                golden.index,
+                golden["MA20"],
+                color="green",
+                s=50,
+                label="Golden Cross",
+                zorder=10
+            )
+            ax.scatter(
+                death.index,
+                death["MA20"],
+                color="red",
+                s=50,
+                label="Death Cross",
+                zorder=10
+            )
 
             ax.legend(loc="upper left")
             ax.spines["top"].set_visible(False)
@@ -510,6 +569,7 @@ class StockAnalyzerGUI(ctk.CTk):
             error_label.pack(pady=40)
 
     def _add_to_watchlist(self, ticker):
+        """Obsługuje kliknięcie przycisku dodawania spółki do Watchlisty."""
         try:
             add_to_watchlist(ticker)
             self._refresh_watchlist()
@@ -517,6 +577,7 @@ class StockAnalyzerGUI(ctk.CTk):
             print("Błąd zapisu watchlisty:", e.message)
 
     def _remove_from_watchlist(self, ticker):
+        """Obsługuje kliknięcie przycisku usuwania spółki z Watchlisty."""
         try:
             remove_from_watchlist(ticker)
             self._refresh_watchlist()
@@ -524,16 +585,17 @@ class StockAnalyzerGUI(ctk.CTk):
             print("Błąd zapisu watchlisty:", e.message)
 
     def _handle_search_from_watchlist(self, ticker):
+        """Wyszukuje dane dla spółki klikniętej na pasku bocznym (Watchliście)."""
         self.search_entry.delete(0, "end")
         self.search_entry.insert(0, ticker)
         self._handle_search()
 
     def _refresh_watchlist(self):
-    # usuń stare elementy z sidebara
+        """Odświeża boczny panel, rysując przyciski ulubionych spółek na nowo."""
         for widget in self.sidebar.winfo_children():
             widget.destroy()
 
-    # nagłówek
+        # Nagłówek
         header = ctk.CTkLabel(
             self.sidebar,
             text="Watchlista:",
@@ -556,7 +618,7 @@ class StockAnalyzerGUI(ctk.CTk):
             empty.pack(padx=10)
             return
 
-        # każdy ticker jako przycisk
+        # Każdy ticker jako przycisk
         for ticker in watchlist:
             btn = ctk.CTkButton(
                 self.sidebar,
