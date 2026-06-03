@@ -20,7 +20,8 @@ import json
 import threading
 import time
 import datetime
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+import mplcursors
 
 # =========================================
 # 2. Zdefiniowanie klas błędów
@@ -122,8 +123,9 @@ class StockModel:
         pe_ratio (float): Wskażnik Cena/Zysk (Price to Earnings)
         history (pd.DataFrame): Tabela z historią cen z ostatnich dni.
         isin (str): Międzynarodowy kod identyfikacyjny spółki (ISIN).
+        description (str): Opis działalności firmy (profil biznesowy).
     """
-    def __init__(self, ticker, company_name, price, log_return, volume, market_cap, pe_ratio, history, isin):
+    def __init__(self, ticker, company_name, price, log_return, volume, market_cap, pe_ratio, history, isin, description):
         self.ticker = ticker
         self.company_name = company_name
         self.price = price
@@ -133,6 +135,7 @@ class StockModel:
         self.pe_ratio = pe_ratio
         self.history = history
         self.isin = isin
+        self.description = description
 
 
 # =========================================
@@ -194,6 +197,7 @@ def fetch_stock_data(symbol):
     pe_ratio = info.get("trailingPE", 0.0)
     volume = info.get("volume", history['Volume'].iloc[-1]) #Pobieranie informacji na dwa sposoby
     isin_code = stock.isin if stock.isin != '-' else info.get("isin", "Brak danych ISIN")
+    company_desc = info.get("longBusinessSummary", "Brak opisu dla tej spółki.")
 
     # Wyciągnięcie dzisiejszej ceny i obliczenie zmiany procentowej w stosunku do wczoraj
     current_price = history['Close'].iloc[-1]
@@ -218,7 +222,8 @@ def fetch_stock_data(symbol):
         market_cap=market_cap,
         pe_ratio=pe_ratio,
         history=history,
-        isin=isin_code
+        isin=isin_code,
+        description=company_desc
     )
 #watchlista
 WATCHLIST_FILE = "watchlist.json"
@@ -295,6 +300,13 @@ class StockAnalyzerGUI(ctk.CTk):
         )
         self.search_entry.pack(pady=10)
 
+        self.alert_entry = ctk.CTkEntry(
+            self,
+            placeholder_text="Ostrzegaj, gdy cena spadnie poniżej (np.150)...",
+            width=300
+        )
+        self.alert_entry.pack(pady=(0, 10))
+
         # Przycisk wyszukiwania
         self.search_button = ctk.CTkButton(
             self,
@@ -309,6 +321,27 @@ class StockAnalyzerGUI(ctk.CTk):
         # Miejsce (ramka) na tabelę wyników i wykres
         self.results_frame = ctk.CTkFrame(self, width=800, height=400, fg_color = "#E8E6E0")
         self.results_frame.pack(pady=20, fill="both", expand=True, padx=20)
+
+    def _show_alert_popup(self, ticker, current_price, alert_price):
+        """Wyświetla czerwone okienko z ostrzeżeniem o spadku ceny."""
+        popup = ctk.CTkToplevel(self)
+        popup.title("⚠️ ALERT CENOWY")
+        popup.geometry("350x180")
+        popup.attributes('-topmost', True) #Okienko wyskakuje na wierzchu
+
+        msg = f"UWAGA!\n\nCena spółki {ticker}\nspadła poniżej {alert_price} USD!\n\nAktualna cena: {current_price} USD"
+
+        label = ctk.CTkLabel(popup, text=msg, font=("Arial", 16, "bold"), text_color="#961E1E")
+        label.pack(pady=20)
+
+        ok_button = ctk.CTkButton(
+            popup,
+            text="Zrozumiałem",
+            command=popup.destroy,
+            fg_color="#961E1E",
+            hover_color="red"
+        )
+        ok_button.pack(pady=10)
 
     def _handle_search(self):
         """Funkcja wywoływana po kliknięciu przycisku 'Szukaj danych'."""
@@ -347,6 +380,17 @@ class StockAnalyzerGUI(ctk.CTk):
 
         try:
             stock_data = fetch_stock_data(entered_symbol)
+
+            alert_value = self.alert_entry.get().strip()
+            if alert_value:
+                try:
+                    alert_price = float(alert_value.replace(',', '.'))
+                    if stock_data.price < alert_price:
+                        self._show_alert_popup(stock_data.ticker, stock_data.price, alert_price)
+                except ValueError:
+                    pass
+
+
             title_label = ctk.CTkLabel(
                 self.results_frame,
                 text=f"{stock_data.company_name} ({stock_data.ticker})",
@@ -373,6 +417,11 @@ class StockAnalyzerGUI(ctk.CTk):
                 font=("Arial", 14)
             )
             info_label.pack(pady=10)
+
+            desc_textbox = ctk.CTkTextbox(self.results_frame, height=60, wrap="word", fg_color="transparent")
+            desc_textbox.pack(pady=(0, 10), fill="x", padx=20)
+            desc_textbox.insert("0.0", stock_data.description)
+            desc_textbox.configure(state="disabled")
             
             #watchlista
             add_button = ctk.CTkButton(self.results_frame, text="Dodaj do watchlisty", fg_color="lightblue", text_color="black", hover_color="#8EC6FF", command=lambda: self._add_to_watchlist(stock_data.ticker))
@@ -400,7 +449,17 @@ class StockAnalyzerGUI(ctk.CTk):
             fig.autofmt_xdate() # Przechylona data
             canvas = FigureCanvasTkAgg(fig, master=self.results_frame)
             canvas.draw()
-            canvas.get_tk_widget().pack(pady=10, fill="both", expand=True)
+
+            toolbar = NavigationToolbar2Tk(canvas, self.results_frame)
+            toolbar.update()
+            toolbar.pack(side="bottom", fill="x", pady=(0, 10))
+            canvas.get_tk_widget().pack(side="top", fill="both", expand=True, pady=10)
+
+            cursor = mplcursors.cursor(ax.lines, hover=True)
+            @cursor.connect("add")
+            def on_add(sel):
+                sel.annotation.set_text(f"${sel.target[1]:.2f}")
+                sel.annotation.get_bbox_patch().set(fc="white", alpha=0.9)
 
             watchlist = load_watchlist()
             watchlist_label = ctk.CTkLabel(
