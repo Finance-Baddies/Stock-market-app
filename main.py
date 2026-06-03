@@ -150,6 +150,26 @@ class StockModel:
 # =========================================
 
 
+def translate_to_ticker(search_term):
+    """
+    Tłumaczy nazwę firmy (np. 'Microsoft') na symbol giełdowy (np. 'MSFT').
+    Wysyła ciche zapytanie do głównej wyszukiwarki Yahoo Finance.
+    """
+    url = f"https://query2.finance.yahoo.com/v1/finance/search?q={search_term}"
+    headers = {'User-Agent': 'Mozilla/5.0'}
+
+    try:
+        response = requests.get(url, headers=headers)
+        data = response.json()
+
+        if 'quotes' in data and len(data['quotes']) > 0:
+            return data['quotes'][0]['symbol']
+
+    except Exception:
+        pass
+
+    return search_term.upper()
+
 def fetch_stock_data(symbol):
     """
     Pobiera dane o spółce z Yahoo Finance i zwraca obiekt StockModel.
@@ -157,7 +177,7 @@ def fetch_stock_data(symbol):
     if not symbol or not symbol.strip():
         raise InvalidTickerError("Brak", "Musisz wpisać symbol spółki, pole nie może być puste.")
 
-    symbol = symbol.strip().upper()
+    symbol = translate_to_ticker(symbol.strip())
     # Od teraz obiekt 'stock' pozwala nam pytać o wszystko, co dotyczy tej konkretnej firmy.
     stock = yf.Ticker(symbol)
     history = stock.history(period="12mo")
