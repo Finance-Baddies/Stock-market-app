@@ -17,13 +17,9 @@ import matplotlib.pyplot as plt
 import mplcursors
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
-
-import requests
-import threading
-import time
-import datetime
 
 
 
@@ -170,6 +166,7 @@ def translate_to_ticker(search_term):
 
     return search_term.upper()
 
+
 def fetch_stock_data(symbol):
     """
     Pobiera dane o spółce z Yahoo Finance i zwraca obiekt StockModel.
@@ -223,14 +220,14 @@ def fetch_stock_data(symbol):
     company_name = info.get("shortName", symbol)
     market_cap = info.get("marketCap", 0)
     pe_ratio = info.get("trailingPE", 0.0)
-    volume = info.get("volume", history['Volume'].iloc[-1]) # Pobieranie informacji na dwa sposoby
+    volume = info.get("volume", history['Volume'].iloc[-1])  # Pobieranie informacji na dwa sposoby
     isin_code = stock.isin if stock.isin != '-' else info.get("isin", "Brak danych ISIN")
     company_desc = info.get("longBusinessSummary", "Brak opisu dla tej spółki.")
 
     # Wyciągnięcie dzisiejszej ceny i obliczenie zmiany procentowej w stosunku do wczoraj
     current_price = history['Close'].iloc[-1]
     previous_price = history['Close'].iloc[-2] if len(history) > 1 else current_price
-    # Pomaga uniknąć sytucji w której spółka np. istnieje jeden dzień
+    # Pomaga uniknąć sytuacji w której spółka np. istnieje jeden dzień
 
 
     # Średnia logarytmiczna
