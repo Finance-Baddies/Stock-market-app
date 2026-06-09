@@ -591,7 +591,14 @@ class StockAnalyzerGUI(ctk.CTk):
             add_to_watchlist(ticker)
             self._refresh_watchlist()
         except DataStorageError as e:
-            print("Błąd zapisu watchlisty:", e.message)
+            error_label = ctk.CTkLabel(
+            self.results_frame,
+            text=f"ERROR: {e.message}",
+            text_color="red",
+            font=("Arial", 16, "bold")
+        )
+        error_label.pack(pady=20)
+
 
     def _remove_from_watchlist(self, ticker):
         """Obsługuje kliknięcie przycisku usuwania spółki z Watchlisty."""
@@ -599,7 +606,14 @@ class StockAnalyzerGUI(ctk.CTk):
             remove_from_watchlist(ticker)
             self._refresh_watchlist()
         except DataStorageError as e:
-            print("Błąd zapisu watchlisty:", e.message)
+            error_label = ctk.CTkLabel(
+            self.results_frame,
+            text=f"ERROR: {e.message}",
+            text_color="red",
+            font=("Arial", 16, "bold")
+        )
+        error_label.pack(pady=20)
+
 
     def _handle_search_from_watchlist(self, ticker):
         """Wyszukuje dane dla spółki klikniętej na pasku bocznym (Watchliście)."""
